@@ -1,0 +1,8 @@
+Isola
+Copyright 2026 The Isola Authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The Isolation Forest algorithm is described in:
+F. T. Liu, K. M. Ting and Z.-H. Zhou, "Isolation Forest",
+Eighth IEEE International Conference on Data Mining, 2008.

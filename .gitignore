@@ -1,0 +1,23 @@
+# Build output
+target/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python (training scripts)
+__pycache__/
+.venv/
+*.pyc
+
+# Logs and local secrets
+*.log
+.env

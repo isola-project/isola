@@ -1,0 +1,3 @@
+# Used only to regenerate the scikit-learn parity fixtures; nothing here ships with Isola.
+scikit-learn==1.9.1
+numpy==2.5.3

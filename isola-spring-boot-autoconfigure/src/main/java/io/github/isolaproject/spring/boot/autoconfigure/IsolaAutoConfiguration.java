@@ -41,6 +41,12 @@ public class IsolaAutoConfiguration {
     public static final String FILTER_NAME = "isolaFilter";
 
     /**
+     * Name of an optional {@link InstantSource} bean that timestamps requests instead of the
+     * system clock, for simulations and benchmarks that replay traffic in compressed time.
+     */
+    public static final String CLOCK_BEAN_NAME = "isolaClock";
+
+    /**
      * Order of the login capture filter: before Spring Security's filter chain (-100), so it sees
      * logins that Spring Security answers itself.
      */
@@ -82,9 +88,11 @@ public class IsolaAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean(name = FILTER_NAME)
         FilterRegistrationBean<IsolaFilter> isolaFilter(IsolaEngine engine, IdentityResolver identityResolver,
-                IsolaProperties properties, ObjectProvider<AssessmentListener> listeners, ApplicationContext context) {
+                IsolaProperties properties, ObjectProvider<AssessmentListener> listeners,
+                @Qualifier(CLOCK_BEAN_NAME) ObjectProvider<InstantSource> clock, ApplicationContext context) {
             IsolaFilter filter = new IsolaFilter(engine, identityResolver, RouteResolver.fromContext(context),
-                    properties.getExcludePaths(), listeners.orderedStream().toList(), InstantSource.system());
+                    properties.getExcludePaths(), listeners.orderedStream().toList(),
+                    clock.getIfAvailable(InstantSource::system));
             FilterRegistrationBean<IsolaFilter> registration = new FilterRegistrationBean<>(filter);
             registration.setName(FILTER_NAME);
             registration.setOrder(FILTER_ORDER);

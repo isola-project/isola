@@ -10,6 +10,10 @@ import io.github.isolaproject.core.RequestEvent;
 import io.github.isolaproject.core.ThreatAssessment;
 import io.github.isolaproject.core.Verdict;
 import io.github.isolaproject.core.engine.DefaultIsolaEngine;
+import jakarta.servlet.Filter;
+import java.time.Instant;
+import java.time.InstantSource;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -19,6 +23,8 @@ import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.event.AbstractAuthenticationEvent;
 
 class IsolaAutoConfigurationTest {
@@ -60,6 +66,32 @@ class IsolaAutoConfigurationTest {
             assertThat(context).doesNotHaveBean(IsolaAutoConfiguration.LOGIN_FILTER_NAME);
             assertThat(context).doesNotHaveBean(SecurityLoginListener.class);
         });
+    }
+
+    @Test
+    void timestampsRequestsWithTheIsolaClockBean() {
+        Instant simulated = Instant.parse("2030-01-01T00:00:00Z");
+        List<RequestEvent> assessed = new ArrayList<>();
+        IsolaEngine recording = new IsolaEngine() {
+            @Override
+            public ThreatAssessment assess(RequestEvent incoming) {
+                assessed.add(incoming);
+                return new ThreatAssessment(0.0, new Verdict.Allow(), Mode.LEARNING, List.of());
+            }
+
+            @Override
+            public void observe(RequestEvent completed) {
+            }
+        };
+        web.withBean(IsolaEngine.class, () -> recording)
+                .withBean(IsolaAutoConfiguration.CLOCK_BEAN_NAME, InstantSource.class, () -> InstantSource.fixed(simulated))
+                .run(context -> {
+                    Filter filter = filterRegistration(context.getBean(IsolaAutoConfiguration.FILTER_NAME)).getFilter();
+                    MockHttpServletRequest request = new MockHttpServletRequest("GET", "/a");
+                    filter.doFilter(request, new MockHttpServletResponse(), (req, res) -> { });
+
+                    assertThat(assessed).singleElement().extracting(RequestEvent::timestamp).isEqualTo(simulated);
+                });
     }
 
     @Test

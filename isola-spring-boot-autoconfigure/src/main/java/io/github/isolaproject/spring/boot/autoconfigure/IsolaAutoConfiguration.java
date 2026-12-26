@@ -5,6 +5,7 @@ package io.github.isolaproject.spring.boot.autoconfigure;
 import io.github.isolaproject.core.IsolaEngine;
 import io.github.isolaproject.core.engine.DefaultIsolaEngine;
 import java.time.InstantSource;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -63,9 +64,9 @@ public class IsolaAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean(name = FILTER_NAME)
         FilterRegistrationBean<IsolaFilter> isolaFilter(IsolaEngine engine, IdentityResolver identityResolver,
-                IsolaProperties properties, ApplicationContext context) {
+                IsolaProperties properties, ObjectProvider<AssessmentListener> listeners, ApplicationContext context) {
             IsolaFilter filter = new IsolaFilter(engine, identityResolver, RouteResolver.fromContext(context),
-                    properties.getExcludePaths(), InstantSource.system());
+                    properties.getExcludePaths(), listeners.orderedStream().toList(), InstantSource.system());
             FilterRegistrationBean<IsolaFilter> registration = new FilterRegistrationBean<>(filter);
             registration.setName(FILTER_NAME);
             registration.setOrder(FILTER_ORDER);

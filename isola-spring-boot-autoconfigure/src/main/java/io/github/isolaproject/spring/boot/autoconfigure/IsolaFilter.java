@@ -45,6 +45,7 @@ public class IsolaFilter extends OncePerRequestFilter {
     private final IdentityResolver identityResolver;
     private final RouteResolver routeResolver;
     private final List<PathPattern> excludedPaths;
+    private final List<AssessmentListener> listeners;
     private final InstantSource clock;
 
     /**
@@ -54,14 +55,16 @@ public class IsolaFilter extends OncePerRequestFilter {
      * @param identityResolver resolves the caller
      * @param routeResolver    resolves the endpoint group and object ID
      * @param excludedPaths    path patterns (relative to the context path) that are not assessed
+     * @param listeners        notified after every assessment, in order
      * @param clock            source of request timestamps
      */
     public IsolaFilter(IsolaEngine engine, IdentityResolver identityResolver, RouteResolver routeResolver,
-            List<String> excludedPaths, InstantSource clock) {
+            List<String> excludedPaths, List<AssessmentListener> listeners, InstantSource clock) {
         this.engine = Objects.requireNonNull(engine, "engine");
         this.identityResolver = Objects.requireNonNull(identityResolver, "identityResolver");
         this.routeResolver = Objects.requireNonNull(routeResolver, "routeResolver");
         this.excludedPaths = excludedPaths.stream().map(PATTERNS::parse).toList();
+        this.listeners = List.copyOf(listeners);
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -94,12 +97,14 @@ public class IsolaFilter extends OncePerRequestFilter {
             incoming = RequestEvent.incoming(clock.instant(), caller.identity(), caller.clientIp(),
                     route.endpointGroup(), route.objectId(), Math.max(0L, request.getContentLengthLong()));
             assessment = engine.assess(incoming);
-            report(incoming, assessment);
         } catch (RuntimeException e) {
             LOG.warn("Isola could not assess a request; allowing it", e);
             chain.doFilter(request, response);
             return;
         }
+
+        logFlag(incoming, assessment);
+        notifyListeners(incoming, assessment);
 
         CountingResponse counting = new CountingResponse(response);
         boolean failed = true;
@@ -143,17 +148,21 @@ public class IsolaFilter extends OncePerRequestFilter {
         }
     }
 
-    /**
-     * Hook called after every assessment. The default logs flagged requests without the caller's
-     * identity.
-     *
-     * @param incoming   the assessed request
-     * @param assessment its assessment
-     */
-    protected void report(RequestEvent incoming, ThreatAssessment assessment) {
+    /** Logs flagged requests, without the caller's identity. */
+    private static void logFlag(RequestEvent incoming, ThreatAssessment assessment) {
         if (assessment.verdict() instanceof Verdict.Flag(String reason)) {
             LOG.info("Request flagged: endpointGroup={}, mode={}, score={}, reason={}",
                     incoming.endpointGroup(), assessment.mode(), assessment.score(), reason);
+        }
+    }
+
+    private void notifyListeners(RequestEvent incoming, ThreatAssessment assessment) {
+        for (AssessmentListener listener : listeners) {
+            try {
+                listener.onAssessment(incoming, assessment);
+            } catch (RuntimeException e) {
+                LOG.warn("Assessment listener failed: listener={}", listener.getClass().getName(), e);
+            }
         }
     }
 

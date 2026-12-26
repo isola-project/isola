@@ -42,8 +42,12 @@ class IsolaFilterTest {
     private final RecordingEngine engine = new RecordingEngine();
 
     private IsolaFilter filter(List<String> excluded) {
+        return filter(excluded, List.of());
+    }
+
+    private IsolaFilter filter(List<String> excluded, List<AssessmentListener> listeners) {
         return new IsolaFilter(engine, new DefaultIdentityResolver(TrustedProxies.none(), null),
-                new RouteResolver(() -> null), excluded, InstantSource.fixed(NOW));
+                new RouteResolver(() -> null), excluded, listeners, InstantSource.fixed(NOW));
     }
 
     private static MockHttpServletRequest request(String method, String uri) {
@@ -144,6 +148,34 @@ class IsolaFilterTest {
 
         assertThrows(IOException.class,
                 () -> filter(List.of()).doFilter(request("GET", "/a"), new MockHttpServletResponse(), throwing));
+    }
+
+    @Test
+    void listenersReceiveEveryAssessmentBeforeTheHandler() throws Exception {
+        List<String> calls = new ArrayList<>();
+        AssessmentListener first = (incoming, assessment) -> calls.add("first " + incoming.endpointGroup());
+        AssessmentListener second = (incoming, assessment) -> calls.add("second " + (assessment == ALLOWED));
+
+        filter(List.of(), List.of(first, second)).doFilter(request("GET", "/a"), new MockHttpServletResponse(),
+                (req, res) -> calls.add("handler"));
+
+        assertEquals(List.of("first GET (unmatched)", "second true", "handler"), calls);
+    }
+
+    @Test
+    void aFailingListenerDoesNotFailTheRequest() throws Exception {
+        List<String> calls = new ArrayList<>();
+        AssessmentListener failing = (incoming, assessment) -> {
+            throw new IllegalStateException("listener failed");
+        };
+        AssessmentListener next = (incoming, assessment) -> calls.add("next");
+        CountingChain chain = new CountingChain();
+
+        filter(List.of(), List.of(failing, next)).doFilter(request("GET", "/a"), new MockHttpServletResponse(), chain);
+
+        assertEquals(List.of("next"), calls);
+        assertEquals(1, chain.calls);
+        assertEquals(1, engine.observed.size());
     }
 
     @Test

@@ -14,6 +14,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.ApplicationContext;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.DispatcherServlet;
@@ -59,6 +60,12 @@ public class IsolaAutoConfiguration {
         IdentityResolver isolaIdentityResolver(IsolaProperties properties) {
             IsolaProperties.Identity identity = properties.getIdentity();
             return new DefaultIdentityResolver(TrustedProxies.of(identity.getTrustedProxies()), identity.getApiKeyHeader());
+        }
+
+        @Bean
+        @ConditionalOnMissingBean
+        FlaggedEventPublisher isolaFlaggedEventPublisher(ApplicationEventPublisher publisher) {
+            return new FlaggedEventPublisher(publisher);
         }
 
         @Bean

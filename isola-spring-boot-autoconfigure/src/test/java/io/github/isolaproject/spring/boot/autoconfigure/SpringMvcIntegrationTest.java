@@ -14,7 +14,9 @@ import io.github.isolaproject.core.Verdict;
 import io.github.isolaproject.core.engine.DefaultIsolaEngine;
 import io.github.isolaproject.core.engine.GroupStatus;
 import io.github.isolaproject.core.engine.GuardRule;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,7 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.event.EventListener;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.web.servlet.MockMvc;
@@ -106,6 +109,10 @@ class SpringMvcIntegrationTest {
         }
 
         assertThat(last).isEqualTo("LEARNING Flag");
+        assertThat(context.getBean(FlaggedEvents.class).events).singleElement().satisfies(event -> {
+            assertThat(event.endpointGroup()).isEqualTo(ACCOUNT_GROUP);
+            assertThat(event.reason()).contains("request-flood");
+        });
     }
 
     @Configuration(proxyBeanMethods = false)
@@ -116,6 +123,21 @@ class SpringMvcIntegrationTest {
         @Bean
         Controller controller() {
             return new Controller();
+        }
+
+        @Bean
+        FlaggedEvents flaggedEvents() {
+            return new FlaggedEvents();
+        }
+    }
+
+    static class FlaggedEvents {
+
+        final List<IsolaFlaggedEvent> events = new CopyOnWriteArrayList<>();
+
+        @EventListener
+        void onFlagged(IsolaFlaggedEvent event) {
+            events.add(event);
         }
     }
 

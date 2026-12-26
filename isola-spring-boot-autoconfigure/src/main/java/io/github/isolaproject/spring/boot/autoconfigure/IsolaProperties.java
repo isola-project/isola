@@ -4,7 +4,9 @@ package io.github.isolaproject.spring.boot.autoconfigure;
 
 import io.github.isolaproject.core.engine.EngineConfig;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -27,6 +29,8 @@ public class IsolaProperties {
 
     /** How long an idle caller's history is kept. */
     private Duration identityTtl = EngineConfig.DEFAULT_IDENTITY_TTL;
+
+    private final Identity identity = new Identity();
 
     private final Learning learning = new Learning();
 
@@ -84,6 +88,10 @@ public class IsolaProperties {
         this.identityTtl = identityTtl;
     }
 
+    public Identity getIdentity() {
+        return identity;
+    }
+
     public Learning getLearning() {
         return learning;
     }
@@ -94,6 +102,24 @@ public class IsolaProperties {
 
     public Limits getLimits() {
         return limits;
+    }
+
+    /** How callers are identified. */
+    public static class Identity {
+
+        /**
+         * Reverse proxies (IP literals or CIDR ranges) whose {@code X-Forwarded-For} header is
+         * trusted. Empty by default: the direct peer is the client.
+         */
+        private List<String> trustedProxies = new ArrayList<>();
+
+        public List<String> getTrustedProxies() {
+            return trustedProxies;
+        }
+
+        public void setTrustedProxies(List<String> trustedProxies) {
+            this.trustedProxies = trustedProxies;
+        }
     }
 
     /** Gates that end the learning mode of an endpoint group; both must pass. */

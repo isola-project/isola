@@ -58,7 +58,7 @@ public class IsolaProperties {
         return new EngineConfig(learning.minDuration, learning.minSamples, defaults.trainingSampleCapacity(),
                 defaults.forest(), detection.flagQuantile, detection.calibrationScores, detection.retrainInterval,
                 identityTtl, limits.maxIdentities, limits.maxEndpointGroups, defaults.guardRules(),
-                defaults.anomaliesToFlag());
+                detection.anomaliesToFlag);
     }
 
     /**
@@ -192,6 +192,9 @@ public class IsolaProperties {
         /** How often each endpoint group's model is retrained. */
         private Duration retrainInterval = EngineConfig.DEFAULT_RETRAIN_INTERVAL;
 
+        /** Requests of one caller the model must score above the threshold within 10 minutes to flag. */
+        private int anomaliesToFlag = EngineConfig.DEFAULT_ANOMALIES_TO_FLAG;
+
         public double getFlagQuantile() {
             return flagQuantile;
         }
@@ -214,6 +217,14 @@ public class IsolaProperties {
 
         public void setRetrainInterval(Duration retrainInterval) {
             this.retrainInterval = retrainInterval;
+        }
+
+        public int getAnomaliesToFlag() {
+            return anomaliesToFlag;
+        }
+
+        public void setAnomaliesToFlag(int anomaliesToFlag) {
+            this.anomaliesToFlag = anomaliesToFlag;
         }
     }
 

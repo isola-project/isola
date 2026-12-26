@@ -41,6 +41,7 @@ class IsolaPropertiesTest {
                 "isola.detection.flag-quantile", "0.99",
                 "isola.detection.calibration-scores", "400",
                 "isola.detection.retrain-interval", "6h",
+                "isola.detection.anomalies-to-flag", "2",
                 "isola.limits.max-identities", "50",
                 "isola.limits.max-endpoint-groups", "8"));
 
@@ -52,6 +53,7 @@ class IsolaPropertiesTest {
         assertEquals(0.99, config.flagQuantile());
         assertEquals(400, config.calibrationScores());
         assertEquals(Duration.ofHours(6), config.retrainInterval());
+        assertEquals(2, config.anomaliesToFlag());
         assertEquals(50, config.maxIdentities());
         assertEquals(8, config.maxEndpointGroups());
     }

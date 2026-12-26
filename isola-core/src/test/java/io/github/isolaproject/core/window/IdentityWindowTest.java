@@ -73,6 +73,19 @@ class IdentityWindowTest {
     }
 
     @Test
+    void flagsCountForTheGivenWindowAndKeepTheLatest() {
+        IdentityWindow window = new IdentityWindow(START);
+        Duration session = Duration.ofMinutes(30);
+        assertFalse(window.flaggedWithin(START, session));
+
+        window.markFlagged(START.plusSeconds(60));
+        window.markFlagged(START);
+
+        assertTrue(window.flaggedWithin(START.plusSeconds(60).plus(session).minusMillis(1), session));
+        assertFalse(window.flaggedWithin(START.plusSeconds(60).plus(session), session));
+    }
+
+    @Test
     void lastSeenKeepsTheLatestInstantAndDrivesIdleness() {
         IdentityWindow window = new IdentityWindow(START);
         Instant latest = START.plus(Duration.ofMinutes(5));

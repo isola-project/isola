@@ -163,9 +163,14 @@ public final class DefaultIsolaEngine implements IsolaEngine {
     }
 
     private ThreatAssessment assessOrThrow(RequestEvent incoming) {
-        EndpointGroupState group = group(incoming.endpointGroup(), incoming.timestamp());
-        double[] features = extract(incoming, context(incoming, group));
+        Instant now = incoming.timestamp();
+        EndpointGroupState group = group(incoming.endpointGroup(), now);
+        FeatureContext context = context(incoming, group);
+        double[] features = extract(incoming, context);
         int firedRule = firstFiredGuardRule(features);
+        // A flagged caller's session stays out of training and calibration, so attacks that
+        // run on are not learned as normal.
+        boolean flaggedSession = context.identity().flaggedWithin(now, config.identityTtl());
 
         EndpointGroupState.Model model = group.model();
         double modelScore = SCORE_FLOOR;
@@ -173,7 +178,7 @@ public final class DefaultIsolaEngine implements IsolaEngine {
         boolean modelFlags = false;
         if (model != null) {
             modelScore = model.forest().score(features);
-            if (firedRule < 0) {
+            if (firedRule < 0 && !flaggedSession) {
                 group.recordShadowScore(modelScore);
             }
             modelFlags = model.flags(modelScore);
@@ -189,9 +194,14 @@ public final class DefaultIsolaEngine implements IsolaEngine {
             verdict = new Verdict.Flag(describeModel(modelScore, model.threshold(), reasons));
         } else {
             verdict = ALLOW;
-            group.recordNormal(features);
+            if (!flaggedSession) {
+                group.recordNormal(features);
+            }
         }
-        scheduleTrainingIfDue(group, incoming.timestamp());
+        if (verdict != ALLOW) {
+            context.identity().markFlagged(now);
+        }
+        scheduleTrainingIfDue(group, now);
         return new ThreatAssessment(score, verdict, EndpointGroupState.modeOf(model), reasons);
     }
 

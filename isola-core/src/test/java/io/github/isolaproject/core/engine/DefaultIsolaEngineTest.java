@@ -33,6 +33,7 @@ class DefaultIsolaEngineTest {
     private static final Instant START = Instant.parse("2026-12-06T10:00:00Z");
     private static final String ACCOUNTS = "GET /accounts/{id}";
     private static final String LOGIN = "POST /login";
+    private static final String STUFFING_IP = "203.0.113.9";
     private static final Duration LEARNING_DURATION = Duration.ofMinutes(10);
     private static final int LEARNING_SAMPLES = 300;
     private static final int CALIBRATION_SCORES = 100;
@@ -124,6 +125,23 @@ class DefaultIsolaEngineTest {
         Verdict.Flag flag = assertInstanceOf(Verdict.Flag.class, assessment.verdict());
         assertTrue(flag.reason().startsWith("guard rule failed-logins-per-identity"), flag.reason());
         assertEquals(samplesBefore, statusOf(engine, LOGIN).samples(), "flagged requests are not training data");
+    }
+
+    @Test
+    void flaggedCallerStaysOutOfTheTrainingSampleForASession() {
+        DefaultIsolaEngine engine = engine(CONFIG);
+        Instant at = START;
+        for (int i = 0; i <= GuardRule.DEFAULT_FAILED_LOGINS_PER_IDENTITY; i++) {
+            at = at.plus(STEP);
+            failedLogin(engine, at, "victim");
+        }
+        // Past the 10-minute feature windows, so no rule fires, but within the session.
+        Instant later = at.plus(Duration.ofMinutes(15));
+        assertInstanceOf(Verdict.Allow.class, engine.assess(fromStuffingIp(later)).verdict());
+        assertEquals(0, statusOf(engine, ACCOUNTS).samples(), "flagged session is not training data");
+
+        engine.assess(fromStuffingIp(at.plus(CONFIG.identityTtl())));
+        assertEquals(1, statusOf(engine, ACCOUNTS).samples());
     }
 
     @Test
@@ -303,8 +321,13 @@ class DefaultIsolaEngineTest {
     }
 
     private static RequestEvent loginAttempt(Instant at, String username) {
-        return RequestEvent.incoming(at, "203.0.113.9", "203.0.113.9", LOGIN, null, REQUEST_BYTES)
+        return RequestEvent.incoming(at, STUFFING_IP, STUFFING_IP, LOGIN, null, REQUEST_BYTES)
                 .withLogin(LoginAttempt.pending(username));
+    }
+
+    /** An ordinary request from the IP-only caller that sends the failed logins. */
+    private static RequestEvent fromStuffingIp(Instant at) {
+        return RequestEvent.incoming(at, STUFFING_IP, STUFFING_IP, ACCOUNTS, "1001", REQUEST_BYTES);
     }
 
     private static RequestEvent incoming(Instant at, String identity, String group, String objectId) {

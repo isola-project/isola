@@ -48,6 +48,7 @@ public final class IdentityWindow {
     private Scoped<Neighbours> sequenceMarkers;
     private ArrivalTimes arrivals;
     private Instant lastSeen;
+    private Instant lastFlagged;
 
     /**
      * Creates an empty window.
@@ -235,6 +236,31 @@ public final class IdentityWindow {
             throw new IllegalArgumentException("ttl must be positive: " + ttl);
         }
         return !lastSeen.plus(ttl).isAfter(now);
+    }
+
+    /**
+     * Records that a request of this identity was flagged.
+     *
+     * @param at when
+     */
+    public synchronized void markFlagged(Instant at) {
+        Objects.requireNonNull(at, "at");
+        if (lastFlagged == null || at.isAfter(lastFlagged)) {
+            lastFlagged = at;
+        }
+    }
+
+    /**
+     * Whether a request of this identity was flagged less than {@code window} before {@code now}.
+     *
+     * @param now    current time
+     * @param window how long a flag counts
+     * @return {@code true} if flagged recently
+     */
+    public synchronized boolean flaggedWithin(Instant now, Duration window) {
+        Objects.requireNonNull(now, "now");
+        Objects.requireNonNull(window, "window");
+        return lastFlagged != null && lastFlagged.plus(window).isAfter(now);
     }
 
     private void touch(Instant at) {

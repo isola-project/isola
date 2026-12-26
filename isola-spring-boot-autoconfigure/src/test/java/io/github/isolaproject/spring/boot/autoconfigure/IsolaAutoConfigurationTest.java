@@ -13,11 +13,13 @@ import io.github.isolaproject.core.engine.DefaultIsolaEngine;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.event.AbstractAuthenticationEvent;
 
 class IsolaAutoConfigurationTest {
 
@@ -37,6 +39,26 @@ class IsolaAutoConfigurationTest {
             FilterRegistrationBean<?> registration = filterRegistration(context.getBean(IsolaAutoConfiguration.FILTER_NAME));
             assertThat(registration.getFilter()).isInstanceOf(IsolaFilter.class);
             assertThat(registration.getOrder()).isEqualTo(IsolaAutoConfiguration.FILTER_ORDER);
+        });
+    }
+
+    @Test
+    void capturesSpringSecurityLoginsWhenSpringSecurityIsPresent() {
+        web.run(context -> {
+            assertThat(context).hasSingleBean(SecurityLoginListener.class);
+            FilterRegistrationBean<?> registration =
+                    filterRegistration(context.getBean(IsolaAutoConfiguration.LOGIN_FILTER_NAME));
+            assertThat(registration.getFilter()).isInstanceOf(LoginCaptureFilter.class);
+            assertThat(registration.getOrder()).isEqualTo(IsolaAutoConfiguration.LOGIN_FILTER_ORDER);
+        });
+    }
+
+    @Test
+    void worksWithoutSpringSecurity() {
+        web.withClassLoader(new FilteredClassLoader(AbstractAuthenticationEvent.class)).run(context -> {
+            assertThat(context).hasBean(IsolaAutoConfiguration.FILTER_NAME);
+            assertThat(context).doesNotHaveBean(IsolaAutoConfiguration.LOGIN_FILTER_NAME);
+            assertThat(context).doesNotHaveBean(SecurityLoginListener.class);
         });
     }
 

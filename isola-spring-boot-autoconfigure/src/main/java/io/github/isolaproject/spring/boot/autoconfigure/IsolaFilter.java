@@ -36,6 +36,14 @@ import org.springframework.web.util.pattern.PathPatternParser;
  */
 public class IsolaFilter extends OncePerRequestFilter {
 
+    /**
+     * Endpoint group of logins that Spring Security answered itself on a path without a handler,
+     * for example form login's {@code POST /login}.
+     */
+    public static final String LOGIN_GROUP = "(login)";
+
+    private static final String UNMATCHED_SUFFIX = " " + RouteResolver.UNMATCHED;
+
     /** Status recorded when the handler threw and no error status was set. */
     static final int STATUS_ON_EXCEPTION = HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
 
@@ -155,6 +163,32 @@ public class IsolaFilter extends OncePerRequestFilter {
             engine.observe(incoming.completed(status, response.count(), latency).withLogin(login));
         } catch (RuntimeException e) {
             LOG.warn("Isola could not observe a completed request", e);
+        }
+    }
+
+    /**
+     * Assesses and observes a login that never reached this filter, because an earlier filter
+     * (Spring Security) answered it. Called by {@link LoginCaptureFilter} after the response.
+     * Fails open.
+     *
+     * @param request the login request
+     * @param status  the response status
+     * @param latency time spent handling the request
+     * @param attempt the login attempt with its outcome
+     */
+    void observeLogin(HttpServletRequest request, int status, Duration latency, LoginAttempt attempt) {
+        try {
+            Route route = routeResolver.resolve(request);
+            String group = route.endpointGroup().endsWith(UNMATCHED_SUFFIX) ? LOGIN_GROUP : route.endpointGroup();
+            CallerIdentity caller = identityResolver.resolve(request);
+            RequestEvent incoming = RequestEvent.incoming(clock.instant(), caller.identity(), caller.clientIp(),
+                    group, route.objectId(), Math.max(0L, request.getContentLengthLong()));
+            ThreatAssessment assessment = engine.assess(incoming);
+            logFlag(incoming, assessment);
+            notifyListeners(incoming, assessment);
+            engine.observe(incoming.completed(status, 0L, latency).withLogin(attempt));
+        } catch (RuntimeException e) {
+            LOG.warn("Isola could not observe a login", e);
         }
     }
 

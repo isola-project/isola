@@ -6,6 +6,7 @@ import io.github.isolaproject.core.IsolaEngine;
 import io.github.isolaproject.core.engine.DefaultIsolaEngine;
 import java.time.InstantSource;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -17,6 +18,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.event.AbstractAuthenticationEvent;
 import org.springframework.web.servlet.DispatcherServlet;
 
 /**
@@ -37,6 +39,15 @@ public class IsolaAutoConfiguration {
 
     /** Name of the filter registration. */
     public static final String FILTER_NAME = "isolaFilter";
+
+    /**
+     * Order of the login capture filter: before Spring Security's filter chain (-100), so it sees
+     * logins that Spring Security answers itself.
+     */
+    public static final int LOGIN_FILTER_ORDER = -110;
+
+    /** Name of the login capture filter registration. */
+    public static final String LOGIN_FILTER_NAME = "isolaLoginCaptureFilter";
 
     @Bean
     @ConditionalOnMissingBean(IsolaEngine.class)
@@ -78,6 +89,29 @@ public class IsolaAutoConfiguration {
             registration.setName(FILTER_NAME);
             registration.setOrder(FILTER_ORDER);
             return registration;
+        }
+
+        /** Login attempts from Spring Security's authentication events. */
+        @Configuration(proxyBeanMethods = false)
+        @ConditionalOnClass(AbstractAuthenticationEvent.class)
+        static class SecurityLoginConfiguration {
+
+            @Bean
+            @ConditionalOnMissingBean
+            SecurityLoginListener isolaSecurityLoginListener() {
+                return new SecurityLoginListener();
+            }
+
+            @Bean
+            @ConditionalOnMissingBean(name = LOGIN_FILTER_NAME)
+            FilterRegistrationBean<LoginCaptureFilter> isolaLoginCaptureFilter(
+                    @Qualifier(FILTER_NAME) FilterRegistrationBean<IsolaFilter> isolaFilter) {
+                FilterRegistrationBean<LoginCaptureFilter> registration =
+                        new FilterRegistrationBean<>(new LoginCaptureFilter(isolaFilter.getFilter()));
+                registration.setName(LOGIN_FILTER_NAME);
+                registration.setOrder(LOGIN_FILTER_ORDER);
+                return registration;
+            }
         }
     }
 }

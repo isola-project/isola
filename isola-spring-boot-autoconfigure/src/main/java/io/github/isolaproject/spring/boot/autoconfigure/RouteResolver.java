@@ -28,13 +28,20 @@ import org.springframework.web.util.ServletRequestPathUtils;
  * application's handler mappings (the same beans, in the same order, that the dispatcher uses). The mappings run against a wrapper that keeps every attribute
  * they set, so the real request is left untouched.
  *
- * <p>Requests that match no route share one group per HTTP method, so scanners probing random
- * paths cannot create unbounded endpoint groups.
+ * <p>Requests that match no route share one group per standard HTTP method ({@code OTHER} for
+ * any other method token), so scanners probing random paths or inventing methods cannot create
+ * unbounded endpoint groups.
  */
 public final class RouteResolver {
 
     /** Route pattern used for requests that match no handler. */
     public static final String UNMATCHED = "(unmatched)";
+
+    /** Method name used for unmatched requests with a non-standard method. */
+    public static final String OTHER_METHOD = "OTHER";
+
+    private static final Set<String> STANDARD_METHODS =
+            Set.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE");
 
     private static final Logger LOG = LogManager.getLogger(RouteResolver.class);
 
@@ -97,7 +104,8 @@ public final class RouteResolver {
                 }
             }
         }
-        return new Route(request.getMethod() + " " + UNMATCHED, null);
+        String method = STANDARD_METHODS.contains(request.getMethod()) ? request.getMethod() : OTHER_METHOD;
+        return new Route(method + " " + UNMATCHED, null);
     }
 
     private static Route match(HandlerMapping mapping, IsolatedAttributesRequest probe, String method) {

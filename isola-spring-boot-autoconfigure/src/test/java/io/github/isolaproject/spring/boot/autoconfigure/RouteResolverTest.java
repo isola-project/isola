@@ -63,6 +63,12 @@ class RouteResolverTest {
     }
 
     @Test
+    void unmatchedNonStandardMethodsShareOneGroup() {
+        assertEquals(new Route("OTHER (unmatched)", null), resolver.resolve(new MockHttpServletRequest("FOO", "/x")));
+        assertEquals(new Route("OTHER (unmatched)", null), resolver.resolve(new MockHttpServletRequest("BAR", "/y")));
+    }
+
+    @Test
     void leavesTheRequestAttributesUntouched() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/accounts/1001");
         request.setAttribute("existing", "kept");

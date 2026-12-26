@@ -121,8 +121,24 @@ public final class RouteResolver {
         if (chain == null || !(probe.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) instanceof String pattern)) {
             return null;
         }
-        boolean ignored = chain.getHandler() instanceof HandlerMethod handler && isIgnored(handler);
-        return new Route(method + " " + pattern, lastPathVariable(probe), ignored);
+        String group = method + " " + pattern;
+        boolean ignored = false;
+        if (chain.getHandler() instanceof HandlerMethod handler) {
+            ignored = isIgnored(handler);
+            group = configuredGroup(handler, group);
+        }
+        return new Route(group, lastPathVariable(probe), ignored);
+    }
+
+    private static String configuredGroup(HandlerMethod handler, String defaultGroup) {
+        Isola annotation = handler.getMethodAnnotation(Isola.class);
+        if (annotation == null) {
+            annotation = AnnotatedElementUtils.findMergedAnnotation(handler.getBeanType(), Isola.class);
+        }
+        if (annotation == null || annotation.endpointGroup().isBlank()) {
+            return defaultGroup;
+        }
+        return annotation.endpointGroup().strip();
     }
 
     private static boolean isIgnored(HandlerMethod handler) {

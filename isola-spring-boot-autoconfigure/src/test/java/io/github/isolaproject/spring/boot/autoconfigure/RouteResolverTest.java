@@ -59,6 +59,14 @@ class RouteResolverTest {
     }
 
     @Test
+    void isolaAnnotationsNameTheEndpointGroup() {
+        assertEquals(new Route("reports", "q1"), resolver.resolve(new MockHttpServletRequest("GET", "/reports/q1")));
+        assertEquals(new Route("reports", "9"), resolver.resolve(new MockHttpServletRequest("GET", "/reports/9/pages")));
+        assertEquals(new Route("report-export", "q1"), resolver.resolve(new MockHttpServletRequest("GET", "/reports/q1/export")));
+        assertEquals(new Route("GET /reports/{id}/raw", "q2"), resolver.resolve(new MockHttpServletRequest("GET", "/reports/q2/raw")));
+    }
+
+    @Test
     void routesWithoutPathVariablesHaveNoObjectId() {
         assertEquals(new Route("POST /login", null), resolver.resolve(new MockHttpServletRequest("POST", "/login")));
     }
@@ -119,6 +127,38 @@ class RouteResolverTest {
         @Bean
         InternalController internalController() {
             return new InternalController();
+        }
+
+        @Bean
+        ReportsController reportsController() {
+            return new ReportsController();
+        }
+    }
+
+    @RestController
+    @Isola(endpointGroup = "reports")
+    static class ReportsController {
+
+        @GetMapping("/reports/{id}")
+        String report(@PathVariable String id) {
+            return id;
+        }
+
+        @GetMapping("/reports/{id}/pages")
+        String pages(@PathVariable String id) {
+            return id;
+        }
+
+        @Isola(endpointGroup = "report-export")
+        @GetMapping("/reports/{id}/export")
+        String export(@PathVariable String id) {
+            return id;
+        }
+
+        @Isola
+        @GetMapping("/reports/{id}/raw")
+        String raw(@PathVariable String id) {
+            return id;
         }
     }
 

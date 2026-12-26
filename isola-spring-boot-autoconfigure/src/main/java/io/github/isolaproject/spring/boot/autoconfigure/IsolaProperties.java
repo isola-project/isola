@@ -113,6 +113,20 @@ public class IsolaProperties {
          */
         private List<String> trustedProxies = new ArrayList<>();
 
+        /**
+         * Header that carries an API key, for example {@code X-API-Key}. Used as the identity
+         * when there is no authenticated principal. Unset by default.
+         */
+        private String apiKeyHeader;
+
+        public String getApiKeyHeader() {
+            return apiKeyHeader;
+        }
+
+        public void setApiKeyHeader(String apiKeyHeader) {
+            this.apiKeyHeader = apiKeyHeader;
+        }
+
         public List<String> getTrustedProxies() {
             return trustedProxies;
         }

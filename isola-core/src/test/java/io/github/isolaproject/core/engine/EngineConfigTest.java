@@ -26,6 +26,8 @@ class EngineConfigTest {
         assertEquals(0.999, config.flagQuantile());
         assertEquals(Duration.ofHours(24), config.retrainInterval());
         assertEquals(GuardRule.defaults(), config.guardRules());
+        assertEquals(5, config.anomaliesToFlag());
+        assertEquals(1, config.withAnomaliesToFlag(1).anomaliesToFlag());
     }
 
     @Test
@@ -54,6 +56,7 @@ class EngineConfigTest {
         assertThrows(IllegalArgumentException.class, () -> config.withLearningGates(Duration.ofDays(1), 0));
         assertThrows(IllegalArgumentException.class, () -> config.withCalibrationScores(0));
         assertThrows(IllegalArgumentException.class, () -> config.withLimits(0, 1));
+        assertThrows(IllegalArgumentException.class, () -> config.withAnomaliesToFlag(0));
         assertThrows(IllegalArgumentException.class, () -> new GuardRule("r", "f", 0));
         assertThrows(IllegalArgumentException.class, () -> new GuardRule("r", " ", 1));
         assertThrows(IllegalArgumentException.class, () -> new GuardRule("r", "f", Double.POSITIVE_INFINITY));

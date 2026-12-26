@@ -33,7 +33,8 @@ public record EngineConfig(
         Duration identityTtl,
         int maxIdentities,
         int maxEndpointGroups,
-        List<GuardRule> guardRules) {
+        List<GuardRule> guardRules,
+        int anomaliesToFlag) {
 
     /** Learning lasts at least a week, so weekly patterns are seen. */
     public static final Duration DEFAULT_MIN_LEARNING_DURATION = Duration.ofDays(7);
@@ -62,6 +63,15 @@ public record EngineConfig(
     /** Bounds memory if route patterns are not normalized. */
     public static final int DEFAULT_MAX_ENDPOINT_GROUPS = 256;
 
+    /**
+     * Model anomalies a caller needs within {@link #ANOMALY_WINDOW} before they are flagged: a
+     * per-request flag rate of 0.1% would otherwise flag about one session in a hundred.
+     */
+    public static final int DEFAULT_ANOMALIES_TO_FLAG = 5;
+
+    /** The window over which model anomalies are counted, like the longest feature window. */
+    public static final Duration ANOMALY_WINDOW = Duration.ofMinutes(10);
+
     public EngineConfig {
         requirePositive("minLearningDuration", minLearningDuration);
         if (minLearningSamples < 1) {
@@ -84,6 +94,9 @@ public record EngineConfig(
             throw new IllegalArgumentException("maxIdentities and maxEndpointGroups must be at least 1");
         }
         guardRules = List.copyOf(Objects.requireNonNull(guardRules, "guardRules"));
+        if (anomaliesToFlag < 1) {
+            throw new IllegalArgumentException("anomaliesToFlag must be at least 1: " + anomaliesToFlag);
+        }
     }
 
     /**
@@ -95,7 +108,8 @@ public record EngineConfig(
         return new EngineConfig(DEFAULT_MIN_LEARNING_DURATION, DEFAULT_MIN_LEARNING_SAMPLES,
                 DEFAULT_TRAINING_SAMPLE_CAPACITY, IsolationForestConfig.defaults(), DEFAULT_FLAG_QUANTILE,
                 DEFAULT_CALIBRATION_SCORES, DEFAULT_RETRAIN_INTERVAL, DEFAULT_IDENTITY_TTL,
-                DEFAULT_MAX_IDENTITIES, DEFAULT_MAX_ENDPOINT_GROUPS, GuardRule.defaults());
+                DEFAULT_MAX_IDENTITIES, DEFAULT_MAX_ENDPOINT_GROUPS, GuardRule.defaults(),
+                DEFAULT_ANOMALIES_TO_FLAG);
     }
 
     /**
@@ -107,7 +121,8 @@ public record EngineConfig(
      */
     public EngineConfig withLearningGates(Duration duration, long samples) {
         return new EngineConfig(duration, samples, trainingSampleCapacity, forest, flagQuantile,
-                calibrationScores, retrainInterval, identityTtl, maxIdentities, maxEndpointGroups, guardRules);
+                calibrationScores, retrainInterval, identityTtl, maxIdentities, maxEndpointGroups, guardRules,
+                anomaliesToFlag);
     }
 
     /**
@@ -118,7 +133,8 @@ public record EngineConfig(
      */
     public EngineConfig withCalibrationScores(int scores) {
         return new EngineConfig(minLearningDuration, minLearningSamples, trainingSampleCapacity, forest,
-                flagQuantile, scores, retrainInterval, identityTtl, maxIdentities, maxEndpointGroups, guardRules);
+                flagQuantile, scores, retrainInterval, identityTtl, maxIdentities, maxEndpointGroups, guardRules,
+                anomaliesToFlag);
     }
 
     /**
@@ -129,7 +145,8 @@ public record EngineConfig(
      */
     public EngineConfig withRetrainInterval(Duration interval) {
         return new EngineConfig(minLearningDuration, minLearningSamples, trainingSampleCapacity, forest,
-                flagQuantile, calibrationScores, interval, identityTtl, maxIdentities, maxEndpointGroups, guardRules);
+                flagQuantile, calibrationScores, interval, identityTtl, maxIdentities, maxEndpointGroups, guardRules,
+                anomaliesToFlag);
     }
 
     /**
@@ -141,7 +158,7 @@ public record EngineConfig(
      */
     public EngineConfig withLimits(int identities, int groups) {
         return new EngineConfig(minLearningDuration, minLearningSamples, trainingSampleCapacity, forest,
-                flagQuantile, calibrationScores, retrainInterval, identityTtl, identities, groups, guardRules);
+                flagQuantile, calibrationScores, retrainInterval, identityTtl, identities, groups, guardRules, anomaliesToFlag);
     }
 
     /**
@@ -152,7 +169,20 @@ public record EngineConfig(
      */
     public EngineConfig withGuardRules(List<GuardRule> rules) {
         return new EngineConfig(minLearningDuration, minLearningSamples, trainingSampleCapacity, forest,
-                flagQuantile, calibrationScores, retrainInterval, identityTtl, maxIdentities, maxEndpointGroups, rules);
+                flagQuantile, calibrationScores, retrainInterval, identityTtl, maxIdentities, maxEndpointGroups, rules,
+                anomaliesToFlag);
+    }
+
+    /**
+     * Returns a copy that flags a caller after another number of model anomalies.
+     *
+     * @param anomalies anomalous requests within {@link #ANOMALY_WINDOW}; 1 flags every one
+     * @return a new configuration
+     */
+    public EngineConfig withAnomaliesToFlag(int anomalies) {
+        return new EngineConfig(minLearningDuration, minLearningSamples, trainingSampleCapacity, forest,
+                flagQuantile, calibrationScores, retrainInterval, identityTtl, maxIdentities, maxEndpointGroups,
+                guardRules, anomalies);
     }
 
     private static void requirePositive(String name, Duration value) {

@@ -57,7 +57,8 @@ public class IsolaProperties {
         EngineConfig defaults = EngineConfig.defaults();
         return new EngineConfig(learning.minDuration, learning.minSamples, defaults.trainingSampleCapacity(),
                 defaults.forest(), detection.flagQuantile, detection.calibrationScores, detection.retrainInterval,
-                identityTtl, limits.maxIdentities, limits.maxEndpointGroups, defaults.guardRules());
+                identityTtl, limits.maxIdentities, limits.maxEndpointGroups, defaults.guardRules(),
+                defaults.anomaliesToFlag());
     }
 
     /**

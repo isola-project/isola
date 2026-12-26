@@ -11,6 +11,7 @@ import io.github.isolaproject.core.ThreatAssessment;
 import io.github.isolaproject.core.Verdict;
 import io.github.isolaproject.core.feature.StandardFeatures;
 import io.github.isolaproject.core.forest.IsolationForest;
+import io.github.isolaproject.core.window.CounterSpec;
 import io.github.isolaproject.core.window.IdentityWindow;
 import java.time.Duration;
 import java.time.Instant;
@@ -61,6 +62,13 @@ public final class DefaultIsolaEngine implements IsolaEngine {
     private static final String CLIENT_IP_KIND = "ip";
     private static final Verdict ALLOW = new Verdict.Allow();
     private static final double SCORE_FLOOR = 0.0;
+
+    /** One-minute buckets for the anomaly count. */
+    private static final int ANOMALY_BUCKETS = 10;
+
+    /** Per-caller count of requests the model scored above the threshold. */
+    private static final CounterSpec MODEL_ANOMALIES =
+            new CounterSpec("engine.modelAnomalies", EngineConfig.ANOMALY_WINDOW, ANOMALY_BUCKETS);
 
     private final EngineConfig config;
     private final List<FeatureExtractor> extractors;
@@ -195,8 +203,11 @@ public final class DefaultIsolaEngine implements IsolaEngine {
         } else if (extremeFeature >= 0) {
             score = Math.max(GUARD_SCORE, modelScore);
             verdict = new Verdict.Flag(describeExtreme(model.baseline(), extremeFeature, features));
-        } else if (modelFlags) {
+        } else if (modelFlags && anomalies(context, now) >= config.anomaliesToFlag()) {
             verdict = new Verdict.Flag(describeModel(modelScore, model.threshold(), reasons));
+        } else if (modelFlags) {
+            // Anomalous but not yet flagged: allowed, and kept out of the training sample.
+            verdict = ALLOW;
         } else {
             verdict = ALLOW;
             if (!flaggedSession) {
@@ -224,6 +235,12 @@ public final class DefaultIsolaEngine implements IsolaEngine {
             offset += values.length;
         }
         return vector;
+    }
+
+    /** Counts this model anomaly for the caller and returns the count within the window. */
+    private static long anomalies(FeatureContext context, Instant now) {
+        context.identity().add(MODEL_ANOMALIES, now, 1);
+        return context.identity().sum(MODEL_ANOMALIES, now);
     }
 
     private int firstFiredGuardRule(double[] features) {

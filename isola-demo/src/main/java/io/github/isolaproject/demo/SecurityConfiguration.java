@@ -17,7 +17,7 @@ import org.springframework.security.web.authentication.logout.HttpStatusReturnin
 
 /**
  * API-style security: form login at {@code POST /login} answers 200 or 401 (no redirects), a
- * session cookie authenticates later requests. CSRF protection is off
+ * session cookie authenticates later requests, the catalog is public. CSRF protection is off
  * because the demo has no browser front end.
  */
 @Configuration(proxyBeanMethods = false)
@@ -29,7 +29,7 @@ class SecurityConfiguration {
     SecurityFilterChain api(HttpSecurity http) throws Exception {
         return http
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/actuator/**", "/error").permitAll()
+                        .requestMatchers("/api/products", "/api/products/**", "/actuator/**", "/error").permitAll()
                         .anyRequest().authenticated())
                 .formLogin(login -> login
                         .successHandler((request, response, authentication) -> response.setStatus(HttpStatus.OK.value()))

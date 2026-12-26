@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -53,6 +54,21 @@ class DemoApplicationTest {
     void wrongPasswordsAndAnonymousCallsAreRejected() throws Exception {
         mvc.perform(post("/login").param("username", ALICE).param("password", "nope")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/me")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void theCatalogIsPublicAndSearchAndReportsNeedALogin() throws Exception {
+        mvc.perform(get("/api/products?page=2")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(DemoData.PRODUCTS_PER_PAGE));
+        mvc.perform(get("/api/products/42")).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(42));
+        mvc.perform(get("/api/products/0")).andExpect(status().isNotFound());
+
+        MockHttpSession session = login(ALICE, DemoData.password(ALICE));
+        mvc.perform(get("/api/search?q=lamp").session(session)).andExpect(status().isOk());
+        mvc.perform(post("/api/reports").session(session).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"accountIds\":[" + DemoData.accountsOf(ALICE).getFirst() + "],\"from\":\"2026-01\",\"to\":\"2026-02\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accounts").value(1));
     }
 
     @Test

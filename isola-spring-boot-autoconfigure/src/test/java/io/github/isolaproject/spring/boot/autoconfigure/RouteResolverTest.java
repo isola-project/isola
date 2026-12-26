@@ -3,6 +3,7 @@
 package io.github.isolaproject.spring.boot.autoconfigure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.ArrayList;
@@ -48,6 +49,13 @@ class RouteResolverTest {
         assertEquals(new Route("GET /accounts/{id}", "1001"), resolver.resolve(new MockHttpServletRequest("GET", "/accounts/1001")));
         assertEquals(new Route("GET /accounts/{accountId}/transactions/{txId}", "t-9"),
                 resolver.resolve(new MockHttpServletRequest("GET", "/accounts/7/transactions/t-9")));
+    }
+
+    @Test
+    void handlersAnnotatedWithIsolaIgnoreAreIgnored() {
+        assertEquals(new Route("GET /health/deep", null, true), resolver.resolve(new MockHttpServletRequest("GET", "/health/deep")));
+        assertEquals(new Route("GET /internal/{id}", "3", true), resolver.resolve(new MockHttpServletRequest("GET", "/internal/3")));
+        assertFalse(resolver.resolve(new MockHttpServletRequest("GET", "/accounts/1")).ignored());
     }
 
     @Test
@@ -107,6 +115,21 @@ class RouteResolverTest {
         AccountsController accountsController() {
             return new AccountsController();
         }
+
+        @Bean
+        InternalController internalController() {
+            return new InternalController();
+        }
+    }
+
+    @RestController
+    @IsolaIgnore
+    static class InternalController {
+
+        @GetMapping("/internal/{id}")
+        String internal(@PathVariable String id) {
+            return id;
+        }
     }
 
     @RestController
@@ -120,6 +143,12 @@ class RouteResolverTest {
         @GetMapping("/accounts/{accountId}/transactions/{txId}")
         String transaction(@PathVariable String accountId, @PathVariable String txId) {
             return accountId + txId;
+        }
+
+        @IsolaIgnore
+        @GetMapping("/health/deep")
+        String deepHealth() {
+            return "up";
         }
 
         @PostMapping("/login")

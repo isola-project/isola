@@ -18,7 +18,9 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.BeanFactoryUtils;
 import org.springframework.context.ApplicationContext;
+import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.annotation.AnnotationAwareOrderComparator;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerExecutionChain;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.util.ServletRequestPathUtils;
@@ -89,8 +91,8 @@ public final class RouteResolver {
      * Resolves a request's route.
      *
      * @param request the incoming request
-     * @return the endpoint group and object ID; requests that match no route get
-     *         {@code METHOD (unmatched)} and no object ID
+     * @return the endpoint group, object ID and whether the handler is ignored; requests that
+     *         match no route get {@code METHOD (unmatched)} and no object ID
      */
     public Route resolve(HttpServletRequest request) {
         List<HandlerMapping> mappings = handlerMappings.get();
@@ -119,7 +121,13 @@ public final class RouteResolver {
         if (chain == null || !(probe.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) instanceof String pattern)) {
             return null;
         }
-        return new Route(method + " " + pattern, lastPathVariable(probe));
+        boolean ignored = chain.getHandler() instanceof HandlerMethod handler && isIgnored(handler);
+        return new Route(method + " " + pattern, lastPathVariable(probe), ignored);
+    }
+
+    private static boolean isIgnored(HandlerMethod handler) {
+        return handler.hasMethodAnnotation(IsolaIgnore.class)
+                || AnnotatedElementUtils.hasAnnotation(handler.getBeanType(), IsolaIgnore.class);
     }
 
     private static String lastPathVariable(HttpServletRequest probe) {

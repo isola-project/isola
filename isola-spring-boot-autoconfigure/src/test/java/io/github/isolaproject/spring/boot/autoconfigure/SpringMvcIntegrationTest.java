@@ -3,6 +3,7 @@
 package io.github.isolaproject.spring.boot.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -17,6 +18,7 @@ import io.github.isolaproject.core.engine.GuardRule;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -94,6 +96,21 @@ class SpringMvcIntegrationTest {
     }
 
     @Test
+    void ignoredHandlersAreNotAssessed() throws Exception {
+        mvc.perform(get("/ignored")).andExpect(status().isOk()).andExpect(content().string("unbound"));
+
+        assertThat(context.getBean(DefaultIsolaEngine.class).status()).isEmpty();
+    }
+
+    @Test
+    void anIgnoredHandlerThatThrowsRunsOnce() {
+        Controller controller = context.getBean(Controller.class);
+
+        assertThatThrownBy(() -> mvc.perform(get("/ignored/failing"))).hasRootCauseMessage("handler failed");
+        assertThat(controller.failingCalls.get()).isEqualTo(1);
+    }
+
+    @Test
     void guardRulesFlagAFloodWhileStillLearning() throws Exception {
         int limit = (int) GuardRule.defaults().stream()
                 .filter(rule -> rule.name().equals("request-flood"))
@@ -148,6 +165,21 @@ class SpringMvcIntegrationTest {
         String account(@PathVariable("id") String id) {
             ThreatAssessment assessment = IsolaEngine.CURRENT.get();
             return assessment.mode() + " " + verdictName(assessment.verdict());
+        }
+
+        final AtomicInteger failingCalls = new AtomicInteger();
+
+        @IsolaIgnore
+        @GetMapping("/ignored")
+        String ignored() {
+            return IsolaEngine.CURRENT.isBound() ? "bound" : "unbound";
+        }
+
+        @IsolaIgnore
+        @GetMapping("/ignored/failing")
+        String ignoredFailing() {
+            failingCalls.incrementAndGet();
+            throw new IllegalStateException("handler failed");
         }
 
         @GetMapping("/actuator/ping")

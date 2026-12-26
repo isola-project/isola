@@ -89,16 +89,22 @@ public class IsolaFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         long startNanos = System.nanoTime();
-        RequestEvent incoming;
-        ThreatAssessment assessment;
+        RequestEvent incoming = null;
+        ThreatAssessment assessment = null;
         try {
-            CallerIdentity caller = identityResolver.resolve(request);
             Route route = routeResolver.resolve(request);
-            incoming = RequestEvent.incoming(clock.instant(), caller.identity(), caller.clientIp(),
-                    route.endpointGroup(), route.objectId(), Math.max(0L, request.getContentLengthLong()));
-            assessment = engine.assess(incoming);
+            if (!route.ignored()) {
+                CallerIdentity caller = identityResolver.resolve(request);
+                incoming = RequestEvent.incoming(clock.instant(), caller.identity(), caller.clientIp(),
+                        route.endpointGroup(), route.objectId(), Math.max(0L, request.getContentLengthLong()));
+                assessment = engine.assess(incoming);
+            }
         } catch (RuntimeException e) {
             LOG.warn("Isola could not assess a request; allowing it", e);
+            assessment = null;
+        }
+        if (assessment == null) {
+            // Ignored handler, or Isola failed: run the chain untouched.
             chain.doFilter(request, response);
             return;
         }

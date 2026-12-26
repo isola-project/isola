@@ -2,6 +2,7 @@
 // Copyright 2026 The Isola Authors
 package io.github.isolaproject.core.window;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -9,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
@@ -97,6 +99,58 @@ class IdentityWindowTest {
         }
 
         assertEquals((long) THREADS * ADDS_PER_THREAD, window.sum(REQUESTS_10M, START));
+    }
+
+    @Test
+    void scopedCountersReportOneSumPerScope() {
+        IdentityWindow window = new IdentityWindow(START);
+        window.addScoped(REQUESTS_10M, ACCOUNTS, START, 3L);
+        window.addScoped(REQUESTS_10M, ORDERS, START, 1L);
+        long[] sums = window.scopedSums(REQUESTS_10M, START);
+        Arrays.sort(sums);
+
+        assertArrayEquals(new long[] {1L, 3L}, sums);
+        assertEquals(0L, window.sum(REQUESTS_10M, START), "scoped and unscoped counters are separate");
+        assertEquals(0, window.scopedSums(REQUESTS_1M, START).length);
+    }
+
+    @Test
+    void scopedCountersBeyondTheLimitShareOneOverflowSum() {
+        IdentityWindow window = new IdentityWindow(START);
+        for (int i = 0; i < IdentityWindow.MAX_SCOPES_PER_SPEC; i++) {
+            window.addScoped(REQUESTS_10M, "group-" + i, START, 1L);
+        }
+        window.addScoped(REQUESTS_10M, "extra-a", START, 1L);
+        window.addScoped(REQUESTS_10M, "extra-b", START, 1L);
+        long[] sums = window.scopedSums(REQUESTS_10M, START);
+
+        assertEquals(IdentityWindow.MAX_SCOPES_PER_SPEC + 1, sums.length);
+        assertEquals(2L, Arrays.stream(sums).max().orElseThrow());
+    }
+
+    @Test
+    void sequenceDetectsAdjacentIdsPerScope() {
+        IdentityWindow window = new IdentityWindow(START);
+
+        assertFalse(window.recordSequence(ACCOUNTS, 1001L, START), "first ID has no predecessor");
+        assertTrue(window.recordSequence(ACCOUNTS, 1002L, START));
+        assertTrue(window.recordSequence(ACCOUNTS, 1001L, START), "descending also counts");
+        assertFalse(window.recordSequence(ACCOUNTS, 1001L, START), "a repeat is not a step");
+        assertFalse(window.recordSequence(ACCOUNTS, 5000L, START));
+        assertFalse(window.recordSequence(ORDERS, 5001L, START), "scopes are tracked separately");
+    }
+
+    @Test
+    void arrivalVariationIsEmptyUntilEnoughArrivals() {
+        IdentityWindow window = new IdentityWindow(START);
+        Duration minute = Duration.ofMinutes(1);
+        assertFalse(window.arrivalGapVariation(START, minute).isPresent());
+
+        window.recordArrival(START);
+        window.recordArrival(START.plusSeconds(1));
+        window.recordArrival(START.plusSeconds(2));
+
+        assertEquals(0.0, window.arrivalGapVariation(START.plusSeconds(2), minute).orElseThrow());
     }
 
     @Test

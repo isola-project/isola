@@ -28,6 +28,15 @@ final class Hash64 {
         return mix(hash);
     }
 
+    /**
+     * Keyed hash of a number, so stored values cannot be reversed by hashing candidate numbers
+     * without the key. The key is secret per process; this protects in-memory state from casual
+     * inspection, not from an attacker who can read the process's memory.
+     */
+    static long keyed(long value, long key) {
+        return mix(mix(value ^ key) + key);
+    }
+
     private static long mix(long value) {
         long k = value;
         k ^= k >>> MIX_SHIFT;

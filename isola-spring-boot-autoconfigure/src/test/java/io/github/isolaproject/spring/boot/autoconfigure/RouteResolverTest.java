@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The Isola Authors
+package io.github.isolaproject.spring.boot.autoconfigure;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.AnnotationAwareOrderComparator;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockServletContext;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
+import org.springframework.web.servlet.HandlerMapping;
+import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+
+class RouteResolverTest {
+
+    private static AnnotationConfigWebApplicationContext context;
+    private static RouteResolver resolver;
+
+    @BeforeAll
+    static void startContext() {
+        context = new AnnotationConfigWebApplicationContext();
+        context.setServletContext(new MockServletContext());
+        context.register(WebConfig.class);
+        context.refresh();
+        resolver = RouteResolver.fromContext(context);
+    }
+
+    @AfterAll
+    static void closeContext() {
+        context.close();
+    }
+
+    @Test
+    void resolvesTheRoutePatternAndTheLastPathVariable() {
+        assertEquals(new Route("GET /accounts/{id}", "1001"), resolver.resolve(new MockHttpServletRequest("GET", "/accounts/1001")));
+        assertEquals(new Route("GET /accounts/{accountId}/transactions/{txId}", "t-9"),
+                resolver.resolve(new MockHttpServletRequest("GET", "/accounts/7/transactions/t-9")));
+    }
+
+    @Test
+    void routesWithoutPathVariablesHaveNoObjectId() {
+        assertEquals(new Route("POST /login", null), resolver.resolve(new MockHttpServletRequest("POST", "/login")));
+    }
+
+    @Test
+    void unmatchedRequestsShareOneGroupPerMethod() {
+        assertEquals(new Route("GET (unmatched)", null), resolver.resolve(new MockHttpServletRequest("GET", "/wp-admin/x.php")));
+        assertEquals(new Route("GET (unmatched)", null), resolver.resolve(new MockHttpServletRequest("GET", "/.env")));
+        assertEquals(new Route("DELETE (unmatched)", null), resolver.resolve(new MockHttpServletRequest("DELETE", "/login")));
+    }
+
+    @Test
+    void leavesTheRequestAttributesUntouched() {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/accounts/1001");
+        request.setAttribute("existing", "kept");
+
+        resolver.resolve(request);
+
+        assertEquals(List.of("existing"), Collections.list(request.getAttributeNames()));
+        assertNull(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
+    }
+
+    @Test
+    void worksBeforeTheMappingsAreAvailable() {
+        RouteResolver early = new RouteResolver(() -> null);
+
+        assertEquals(new Route("GET (unmatched)", null), early.resolve(new MockHttpServletRequest("GET", "/accounts/1")));
+    }
+
+    @Test
+    void aFailingMappingIsSkipped() {
+        HandlerMapping failing = request -> {
+            throw new IllegalStateException("boom");
+        };
+        List<HandlerMapping> mappings = new ArrayList<>(context.getBeansOfType(HandlerMapping.class).values());
+        AnnotationAwareOrderComparator.sort(mappings);
+        mappings.addFirst(failing);
+        RouteResolver withFailure = new RouteResolver(() -> mappings);
+
+        assertEquals(new Route("GET /accounts/{id}", "5"), withFailure.resolve(new MockHttpServletRequest("GET", "/accounts/5")));
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableWebMvc
+    static class WebConfig {
+
+        @Bean
+        AccountsController accountsController() {
+            return new AccountsController();
+        }
+    }
+
+    @RestController
+    static class AccountsController {
+
+        @GetMapping("/accounts/{id}")
+        String account(@PathVariable String id) {
+            return id;
+        }
+
+        @GetMapping("/accounts/{accountId}/transactions/{txId}")
+        String transaction(@PathVariable String accountId, @PathVariable String txId) {
+            return accountId + txId;
+        }
+
+        @PostMapping("/login")
+        String login() {
+            return "ok";
+        }
+    }
+}

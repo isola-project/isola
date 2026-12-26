@@ -3,6 +3,7 @@
 package io.github.isolaproject.spring.boot.autoconfigure;
 
 import io.github.isolaproject.core.IsolaEngine;
+import io.github.isolaproject.core.LoginAttempt;
 import io.github.isolaproject.core.RequestEvent;
 import io.github.isolaproject.core.ThreatAssessment;
 import io.github.isolaproject.core.Verdict;
@@ -119,9 +120,9 @@ public class IsolaFilter extends OncePerRequestFilter {
             failed = false;
         } finally {
             if (request.isAsyncStarted()) {
-                request.getAsyncContext().addListener(new ObserveOnComplete(incoming, counting, startNanos));
+                request.getAsyncContext().addListener(new ObserveOnComplete(request, incoming, counting, startNanos));
             } else {
-                observe(incoming, counting, failed, startNanos);
+                observe(request, incoming, counting, failed, startNanos);
             }
         }
     }
@@ -141,14 +142,17 @@ public class IsolaFilter extends OncePerRequestFilter {
         }
     }
 
-    private void observe(RequestEvent incoming, CountingResponse response, boolean failed, long startNanos) {
+    private void observe(HttpServletRequest request, RequestEvent incoming, CountingResponse response, boolean failed,
+            long startNanos) {
         try {
             int status = response.getStatus();
             if (failed && status < HttpServletResponse.SC_BAD_REQUEST) {
                 status = STATUS_ON_EXCEPTION;
             }
             Duration latency = Duration.ofNanos(System.nanoTime() - startNanos);
-            engine.observe(incoming.completed(status, response.count(), latency));
+            // A login made while handling this request (Basic auth, a login controller) is observed with it.
+            LoginAttempt login = LoginAttempts.take(request);
+            engine.observe(incoming.completed(status, response.count(), latency).withLogin(login));
         } catch (RuntimeException e) {
             LOG.warn("Isola could not observe a completed request", e);
         }
@@ -175,12 +179,14 @@ public class IsolaFilter extends OncePerRequestFilter {
     /** Observes an asynchronous request once its response is complete. */
     private final class ObserveOnComplete implements AsyncListener {
 
+        private final HttpServletRequest request;
         private final RequestEvent incoming;
         private final CountingResponse response;
         private final long startNanos;
         private volatile boolean failed;
 
-        ObserveOnComplete(RequestEvent incoming, CountingResponse response, long startNanos) {
+        ObserveOnComplete(HttpServletRequest request, RequestEvent incoming, CountingResponse response, long startNanos) {
+            this.request = request;
             this.incoming = incoming;
             this.response = response;
             this.startNanos = startNanos;
@@ -188,7 +194,7 @@ public class IsolaFilter extends OncePerRequestFilter {
 
         @Override
         public void onComplete(AsyncEvent event) {
-            observe(incoming, response, failed, startNanos);
+            observe(request, incoming, response, failed, startNanos);
         }
 
         @Override

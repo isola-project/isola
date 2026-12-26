@@ -5,11 +5,13 @@ package io.github.isolaproject.spring.boot.autoconfigure;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.isolaproject.core.IsolaEngine;
+import io.github.isolaproject.core.LoginAttempt;
 import io.github.isolaproject.core.Mode;
 import io.github.isolaproject.core.RequestEvent;
 import io.github.isolaproject.core.ThreatAssessment;
@@ -176,6 +178,26 @@ class IsolaFilterTest {
         assertEquals(List.of("next"), calls);
         assertEquals(1, chain.calls);
         assertEquals(1, engine.observed.size());
+    }
+
+    @Test
+    void attachesALoginAttemptMadeDuringTheRequest() throws Exception {
+        MockHttpServletRequest request = request("POST", "/api/login");
+        LoginAttempt attempt = new LoginAttempt("alice", LoginAttempt.Outcome.FAILED);
+
+        filter(List.of()).doFilter(request, new MockHttpServletResponse(),
+                (req, res) -> LoginAttempts.record(req, attempt));
+
+        assertNull(engine.assessed.getFirst().login());
+        assertEquals(attempt, engine.observed.getFirst().login());
+        assertNull(request.getAttribute(LoginAttempts.ATTRIBUTE));
+    }
+
+    @Test
+    void requestsWithoutLoginsAreObservedWithoutOne() throws Exception {
+        filter(List.of()).doFilter(request("GET", "/a"), new MockHttpServletResponse(), new CountingChain());
+
+        assertNull(engine.observed.getFirst().login());
     }
 
     @Test

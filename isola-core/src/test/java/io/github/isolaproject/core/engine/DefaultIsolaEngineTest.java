@@ -128,6 +128,30 @@ class DefaultIsolaEngineTest {
     }
 
     @Test
+    void deviationRuleFlagsValuesFarBeyondTheTrainingRange() {
+        DefaultIsolaEngine engine = engine(CONFIG);
+        Instant at = learnUntilShadow(engine);
+        Duration humanPace = Duration.ofSeconds(10);
+
+        // Normal users alternate between two object IDs; this caller walks through new ones.
+        Verdict.Flag deviation = null;
+        for (int i = 0; i < 10 && deviation == null; i++) {
+            at = at.plus(humanPace);
+            RequestEvent incoming = incoming(at, "walker", ACCOUNTS, Integer.toString(5_000 + i));
+            ThreatAssessment assessment = engine.assess(incoming);
+            engine.observe(completed(incoming, OK));
+            if (assessment.verdict() instanceof Verdict.Flag flag && flag.reason().startsWith("deviation rule")) {
+                assertEquals(DefaultIsolaEngine.GUARD_SCORE, assessment.score());
+                deviation = flag;
+            }
+        }
+
+        assertTrue(deviation != null, "walker flagged by the deviation rule");
+        assertTrue(deviation.reason().startsWith("deviation rule: distinctObjectIds.10m = "), deviation.reason());
+        assertTrue(deviation.reason().contains("training max 1"), deviation.reason());
+    }
+
+    @Test
     void flaggedCallerStaysOutOfTheTrainingSampleForASession() {
         DefaultIsolaEngine engine = engine(CONFIG);
         Instant at = START;

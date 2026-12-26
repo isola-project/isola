@@ -25,6 +25,24 @@ class FeatureBaselineTest {
             new double[] {14, 0, 1.0});
 
     @Test
+    void extremeValueIsFarAboveTheTrainingMaximumAndTheMedian() {
+        FeatureBaseline baseline = FeatureBaseline.fit(NAMES, SAMPLE);
+        // requests: max 14, so above 28; scale 2 * 1.4826, so at least 10 + 10 * 2.9652.
+        assertEquals(14.0, baseline.max(0), EXACT);
+
+        assertEquals(0, baseline.firstExtreme(new double[] {50, 0, 0.0}));
+        assertEquals(-1, baseline.firstExtreme(new double[] {29, 0, 0.0}), "twice the maximum but only 6 sigma");
+        assertEquals(-1, baseline.firstExtreme(new double[] {14, 0, 0.0}));
+    }
+
+    @Test
+    void featureNeverPositiveInTrainingIsNeverExtreme() {
+        FeatureBaseline baseline = FeatureBaseline.fit(NAMES, SAMPLE);
+
+        assertEquals(-1, baseline.firstExtreme(new double[] {10, 1_000, 0.0}));
+    }
+
+    @Test
     void robustZScoreUsesTheScaledMad() {
         FeatureBaseline baseline = FeatureBaseline.fit(NAMES, SAMPLE);
 

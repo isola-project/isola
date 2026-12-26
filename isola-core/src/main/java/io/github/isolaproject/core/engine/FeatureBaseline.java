@@ -28,14 +28,22 @@ final class FeatureBaseline {
     /** Deviations are capped so they stay finite and comparable. */
     static final double MAX_DEVIATION = 100.0;
 
+    /** An extreme value is more than this many times the training maximum... */
+    static final double EXTREME_FACTOR = 2.0;
+
+    /** ...and at least this many robust standard deviations above the median. */
+    static final double EXTREME_DEVIATION = 10.0;
+
     private final List<String> names;
     private final double[] medians;
     private final double[] scales;
+    private final double[] maxima;
 
-    private FeatureBaseline(List<String> names, double[] medians, double[] scales) {
+    private FeatureBaseline(List<String> names, double[] medians, double[] scales, double[] maxima) {
         this.names = names;
         this.medians = medians;
         this.scales = scales;
+        this.maxima = maxima;
     }
 
     /**
@@ -52,11 +60,15 @@ final class FeatureBaseline {
         int features = names.size();
         double[] medians = new double[features];
         double[] scales = new double[features];
+        double[] maxima = new double[features];
         double[] column = new double[sample.size()];
         for (int f = 0; f < features; f++) {
+            double max = Double.NEGATIVE_INFINITY;
             for (int i = 0; i < column.length; i++) {
                 column[i] = sample.get(i)[f];
+                max = Math.max(max, column[i]);
             }
+            maxima[f] = max;
             double median = median(column);
             double absoluteSum = 0.0;
             for (int i = 0; i < column.length; i++) {
@@ -69,7 +81,7 @@ final class FeatureBaseline {
                     ? mad * MAD_TO_SIGMA
                     : absoluteSum / column.length * MEAN_ABSOLUTE_TO_SIGMA;
         }
-        return new FeatureBaseline(List.copyOf(names), medians, scales);
+        return new FeatureBaseline(List.copyOf(names), medians, scales, maxima);
     }
 
     /**
@@ -80,6 +92,35 @@ final class FeatureBaseline {
      */
     double median(int feature) {
         return medians[feature];
+    }
+
+    /**
+     * The largest value of one feature in the training sample.
+     *
+     * @param feature vector position
+     * @return the maximum
+     */
+    double max(int feature) {
+        return maxima[feature];
+    }
+
+    /**
+     * The first feature whose value is extreme: more than {@link #EXTREME_FACTOR} times the
+     * training maximum and at least {@link #EXTREME_DEVIATION} above the median. Features whose
+     * training maximum is not positive are skipped: a value never seen in training says nothing
+     * about its normal range.
+     *
+     * @param features a feature vector
+     * @return the vector position, or -1 if no feature is extreme
+     */
+    int firstExtreme(double[] features) {
+        for (int f = 0; f < features.length; f++) {
+            if (maxima[f] > 0.0 && features[f] > EXTREME_FACTOR * maxima[f]
+                    && deviation(f, features[f]) >= EXTREME_DEVIATION) {
+                return f;
+            }
+        }
+        return -1;
     }
 
     /**

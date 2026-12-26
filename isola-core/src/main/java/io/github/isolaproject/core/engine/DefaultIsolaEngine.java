@@ -176,9 +176,11 @@ public final class DefaultIsolaEngine implements IsolaEngine {
         double modelScore = SCORE_FLOOR;
         List<Contribution> reasons = List.of();
         boolean modelFlags = false;
+        int extremeFeature = -1;
         if (model != null) {
             modelScore = model.forest().score(features);
-            if (firedRule < 0 && !flaggedSession) {
+            extremeFeature = firedRule < 0 ? model.baseline().firstExtreme(features) : -1;
+            if (firedRule < 0 && extremeFeature < 0 && !flaggedSession) {
                 group.recordShadowScore(modelScore);
             }
             modelFlags = model.flags(modelScore);
@@ -190,6 +192,9 @@ public final class DefaultIsolaEngine implements IsolaEngine {
         if (firedRule >= 0) {
             score = Math.max(GUARD_SCORE, modelScore);
             verdict = new Verdict.Flag(describeGuard(firedRule, features));
+        } else if (extremeFeature >= 0) {
+            score = Math.max(GUARD_SCORE, modelScore);
+            verdict = new Verdict.Flag(describeExtreme(model.baseline(), extremeFeature, features));
         } else if (modelFlags) {
             verdict = new Verdict.Flag(describeModel(modelScore, model.threshold(), reasons));
         } else {
@@ -234,6 +239,12 @@ public final class DefaultIsolaEngine implements IsolaEngine {
         GuardRule rule = config.guardRules().get(ruleIndex);
         return String.format(Locale.ROOT, "guard rule %s: %s = %s (limit %s)", rule.name(), rule.feature(),
                 format(features[guardFeatureIndexes[ruleIndex]]), format(rule.limit()));
+    }
+
+    private String describeExtreme(FeatureBaseline baseline, int feature, double[] features) {
+        return String.format(Locale.ROOT, "deviation rule: %s = %s (baseline median %s, training max %s)",
+                featureNames.get(feature), format(features[feature]), format(baseline.median(feature)),
+                format(baseline.max(feature)));
     }
 
     private static String describeModel(double score, double threshold, List<Contribution> reasons) {

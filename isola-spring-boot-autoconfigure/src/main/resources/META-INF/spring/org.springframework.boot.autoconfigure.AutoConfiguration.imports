@@ -1,1 +1,2 @@
 io.github.isolaproject.spring.boot.autoconfigure.IsolaAutoConfiguration
+io.github.isolaproject.spring.boot.autoconfigure.IsolaEndpointAutoConfiguration

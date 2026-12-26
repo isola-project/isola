@@ -44,6 +44,7 @@
     <modules>
         <module>isola-core</module>
         <module>isola-spring-boot-autoconfigure</module>
+        <module>isola-spring-boot-starter</module>
     </modules>
 
     <properties>
@@ -92,6 +93,11 @@
             <dependency>
                 <groupId>io.github.isola-project</groupId>
                 <artifactId>isola-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.isola-project</groupId>
+                <artifactId>isola-spring-boot-autoconfigure</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

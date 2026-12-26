@@ -18,6 +18,9 @@ public class IsolaProperties {
     /** Property prefix. */
     public static final String PREFIX = "isola";
 
+    /** Paths that are not assessed by default: actuator endpoints and the error page. */
+    public static final List<String> DEFAULT_EXCLUDE_PATHS = List.of("/actuator/**", "/error");
+
     /** Whether Isola is active. */
     private boolean enabled = true;
 
@@ -26,6 +29,12 @@ public class IsolaProperties {
      * When unset, a random key is generated per process, which is fine for in-memory state.
      */
     private String identityKey;
+
+    /**
+     * Path patterns, relative to the context path, that Isola does not assess, for example
+     * {@code /health/**}. Replaces the default list.
+     */
+    private List<String> excludePaths = new ArrayList<>(DEFAULT_EXCLUDE_PATHS);
 
     /** How long an idle caller's history is kept. */
     private Duration identityTtl = EngineConfig.DEFAULT_IDENTITY_TTL;
@@ -78,6 +87,14 @@ public class IsolaProperties {
 
     public void setIdentityKey(String identityKey) {
         this.identityKey = identityKey;
+    }
+
+    public List<String> getExcludePaths() {
+        return excludePaths;
+    }
+
+    public void setExcludePaths(List<String> excludePaths) {
+        this.excludePaths = excludePaths;
     }
 
     public Duration getIdentityTtl() {

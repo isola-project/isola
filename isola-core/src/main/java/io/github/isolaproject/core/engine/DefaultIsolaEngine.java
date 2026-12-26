@@ -173,7 +173,9 @@ public final class DefaultIsolaEngine implements IsolaEngine {
         boolean modelFlags = false;
         if (model != null) {
             modelScore = model.forest().score(features);
-            group.recordShadowScore(modelScore);
+            if (firedRule < 0) {
+                group.recordShadowScore(modelScore);
+            }
             modelFlags = model.flags(modelScore);
             reasons = model.baseline().explain(features, TOP_REASONS);
         }

@@ -47,4 +47,23 @@ final class ScoreCalibrator {
         int rank = (int) Math.ceil(quantile * sorted.length);
         return sorted[Math.clamp(rank - 1, 0, sorted.length - 1)];
     }
+
+    /**
+     * Share of the collected scores strictly above a threshold, the rule a model flags by.
+     *
+     * @param threshold a flag threshold
+     * @return between 0 and 1; 0 when no scores were collected
+     */
+    double shareAbove(double threshold) {
+        if (count == 0) {
+            return 0.0;
+        }
+        int above = 0;
+        for (int i = 0; i < count; i++) {
+            if (scores[i] > threshold) {
+                above++;
+            }
+        }
+        return (double) above / count;
+    }
 }

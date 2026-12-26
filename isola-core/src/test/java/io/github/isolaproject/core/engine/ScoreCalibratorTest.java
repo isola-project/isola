@@ -43,4 +43,16 @@ class ScoreCalibratorTest {
 
         assertThrows(IllegalStateException.class, calibrator::threshold);
     }
+
+    @Test
+    void shareAboveCountsScoresStrictlyAboveTheThreshold() {
+        ScoreCalibrator calibrator = new ScoreCalibrator(4, QUANTILE);
+        assertEquals(0.0, calibrator.shareAbove(0.5), EXACT, "no scores yet");
+        calibrator.add(0.4);
+        calibrator.add(0.5);
+        calibrator.add(0.6);
+        calibrator.add(0.7);
+
+        assertEquals(0.5, calibrator.shareAbove(0.5), EXACT, "a tie is not above");
+    }
 }

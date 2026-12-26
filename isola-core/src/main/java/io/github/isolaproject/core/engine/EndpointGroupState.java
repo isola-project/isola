@@ -23,6 +23,14 @@ final class EndpointGroupState {
     /** After a failed training run, wait this long before trying again. */
     static final Duration TRAINING_RETRY_BACKOFF = Duration.ofMinutes(10);
 
+    /**
+     * A retrained model keeps the previous threshold unless that threshold flags more than this
+     * many times the expected share ({@code 1 - flagQuantile}) of the new model's calibration
+     * scores. Recalibrating on every retrain would let attacks in the calibration window raise
+     * the threshold to their own level.
+     */
+    static final double DRIFT_FACTOR = 10.0;
+
     private static final Logger LOG = LogManager.getLogger(EndpointGroupState.class);
 
     private final String name;
@@ -72,13 +80,32 @@ final class EndpointGroupState {
         reservoir.add(features);
     }
 
-    /** Feeds a shadow score to the calibrator; publishes the threshold once enough scores are in. */
+    /**
+     * Feeds a shadow score to the calibrator. Pass only scores of requests that no rule flagged.
+     * Once enough scores are in, a first model gets its threshold; a retrained model keeps the
+     * carried threshold unless it shows drift (see {@link #DRIFT_FACTOR}).
+     */
     synchronized void recordShadowScore(double score) {
-        if (calibrator != null && calibrator.add(score)) {
-            double threshold = calibrator.threshold();
-            calibrator = null;
-            model = model.withThreshold(threshold);
-            LOG.info("Flag threshold calibrated: endpointGroup={}, threshold={}", name, threshold);
+        if (calibrator == null || !calibrator.add(score)) {
+            return;
+        }
+        ScoreCalibrator full = calibrator;
+        calibrator = null;
+        double carried = model.threshold();
+        double calibrated = full.threshold();
+        if (Double.isNaN(carried)) {
+            model = model.withThreshold(calibrated);
+            LOG.info("Flag threshold calibrated: endpointGroup={}, threshold={}", name, calibrated);
+            return;
+        }
+        double share = full.shareAbove(carried);
+        if (share > DRIFT_FACTOR * (1.0 - config.flagQuantile())) {
+            model = model.withThreshold(calibrated);
+            LOG.warn("Score drift after retraining; threshold recalibrated: endpointGroup={}, previous={},"
+                    + " threshold={}, shareAbovePrevious={}", name, carried, calibrated, share);
+        } else {
+            LOG.info("Retrained model keeps the flag threshold: endpointGroup={}, threshold={},"
+                    + " shareAbove={}", name, carried, share);
         }
     }
 

@@ -75,6 +75,9 @@ class BenchmarkReportTest {
     void namesTheSourceOfAFlag() {
         assertThat(BenchmarkReport.source("guard rule usernames-per-ip: x = 20 (limit 20)")).isEqualTo("guard usernames-per-ip");
         assertThat(BenchmarkReport.source("anomaly score 0.712 (threshold 0.650); x")).isEqualTo("model");
+        assertThat(BenchmarkReport.source("deviation rule: requestSizeRatio = 30 (baseline median 1, training max 4)"))
+                .isEqualTo("deviation requestSizeRatio");
+        assertThat(BenchmarkReport.source("something else")).isEqualTo("other");
         assertThat(BenchmarkReport.source(null)).isEqualTo("unknown");
     }
 }

@@ -28,6 +28,7 @@ public final class BenchmarkReport {
 
     private static final String GUARD_PREFIX = "guard rule ";
     private static final String MODEL_PREFIX = "anomaly score";
+    private static final String DEVIATION_PREFIX = "deviation rule: ";
     private static final double PERCENT = 100.0;
 
     private final Map<SessionKind, List<SessionOutcome>> byKind = new EnumMap<>(SessionKind.class);
@@ -179,6 +180,11 @@ public final class BenchmarkReport {
             String rest = reason.substring(GUARD_PREFIX.length());
             int end = rest.indexOf(':');
             return "guard " + (end < 0 ? rest : rest.substring(0, end));
+        }
+        if (reason.startsWith(DEVIATION_PREFIX)) {
+            String rest = reason.substring(DEVIATION_PREFIX.length());
+            int end = rest.indexOf(' ');
+            return "deviation " + (end < 0 ? rest : rest.substring(0, end));
         }
         return reason.startsWith(MODEL_PREFIX) ? "model" : "other";
     }

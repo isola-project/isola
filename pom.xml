@@ -43,6 +43,7 @@
 
     <modules>
         <module>isola-core</module>
+        <module>isola-spring-boot-autoconfigure</module>
     </modules>
 
     <properties>
@@ -54,6 +55,8 @@
         <!-- Dependencies -->
         <log4j.version>2.26.1</log4j.version>
         <junit.version>6.1.3</junit.version>
+        <!-- Minimum supported Spring Boot line; the starter must not use newer APIs. -->
+        <spring-boot.version>4.1.4</spring-boot.version>
 
         <!-- Plugins -->
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
@@ -77,6 +80,19 @@
                 <version>${junit.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <!-- Imported after Log4j and JUnit so their versions above take precedence. -->
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>io.github.isola-project</groupId>
+                <artifactId>isola-core</artifactId>
+                <version>${project.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

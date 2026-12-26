@@ -46,6 +46,7 @@
         <module>isola-spring-boot-autoconfigure</module>
         <module>isola-spring-boot-starter</module>
         <module>isola-demo</module>
+        <module>isola-bench</module>
     </modules>
 
     <properties>

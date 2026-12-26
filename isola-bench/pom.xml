@@ -16,6 +16,8 @@
 
     <properties>
         <maven.deploy.skip>true</maven.deploy.skip>
+        <!-- The replay takes minutes; run it with -Pbench (CI does). -->
+        <bench.excludedGroups>benchmark</bench.excludedGroups>
     </properties>
 
     <dependencies>
@@ -45,4 +47,25 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <excludedGroups>${bench.excludedGroups}</excludedGroups>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <profile>
+            <id>bench</id>
+            <properties>
+                <bench.excludedGroups/>
+            </properties>
+        </profile>
+    </profiles>
 </project>

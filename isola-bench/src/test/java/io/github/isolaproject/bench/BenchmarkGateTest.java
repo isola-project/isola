@@ -21,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.context.annotation.Bean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -38,7 +39,9 @@ import org.springframework.test.web.servlet.MockMvc;
     "isola.detection.calibration-scores=400",
     "logging.level.io.github.isolaproject=WARN"
 })
-@AutoConfigureMockMvc
+// The default prints every request and response of a failing test: about 100,000 here, held in
+// memory until the test ends.
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @Tag("benchmark")
 class BenchmarkGateTest {
 
